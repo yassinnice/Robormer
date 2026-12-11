@@ -1,0 +1,804 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>ROBORMER</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&family=Orbitron:wght@600;700;800;900&display=swap" rel="stylesheet">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
+    <style>
+        * {
+            box-sizing: border-box;
+            -webkit-tap-highlight-color: transparent;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+
+        input, textarea {
+            user-select: text;
+            -webkit-user-select: text;
+        }
+
+        html, body {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background-color: #060a14;
+            color: #f8fafc;
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+            touch-action: none;
+        }
+
+        .hidden {
+            display: none !important;
+        }
+
+        .font-cyber {
+            font-family: 'Orbitron', sans-serif;
+        }
+
+        #game-canvas {
+            position: fixed;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            display: block;
+            z-index: 1;
+        }
+
+        .cyber-glass {
+            background: rgba(8, 14, 28, 0.86);
+            backdrop-filter: blur(14px);
+            -webkit-backdrop-filter: blur(14px);
+            border: 1px solid rgba(56, 189, 248, 0.35);
+            box-shadow: 0 12px 36px rgba(0, 0, 0, 0.65), inset 0 0 18px rgba(14, 165, 233, 0.08);
+        }
+
+        .cyber-card {
+            background: rgba(15, 23, 42, 0.85);
+            border: 1px solid rgba(71, 85, 105, 0.55);
+            transition: transform 0.16s ease, border-color 0.16s ease, background-color 0.16s ease;
+        }
+
+        .cyber-card:hover, .cyber-card:active {
+            border-color: #38bdf8;
+            background: rgba(14, 116, 144, 0.25);
+        }
+
+        .menu-nav-btn {
+            border-radius: 14px;
+            transition: transform 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+        }
+
+        .menu-nav-btn:hover {
+            border-color: #38bdf8;
+            box-shadow: 0 0 22px rgba(56, 189, 248, 0.35);
+            transform: translateX(4px);
+        }
+
+        .menu-nav-btn:active {
+            transform: scale(0.98);
+        }
+
+        .btn-launch-primary {
+            background: linear-gradient(135deg, #0284c7 0%, #2563eb 100%);
+            border: 1px solid #7dd3fc;
+            box-shadow: 0 0 26px rgba(14, 165, 233, 0.5);
+        }
+
+        .touch-action-btn {
+            border-radius: 9999px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            font-family: 'Orbitron', sans-serif;
+            font-weight: 800;
+            transition: transform 0.08s ease, box-shadow 0.08s ease;
+        }
+
+        .touch-action-btn.active-press, .touch-action-btn:active {
+            transform: scale(0.91);
+        }
+
+        ::-webkit-scrollbar {
+            width: 5px;
+        }
+        ::-webkit-scrollbar-track {
+            background: rgba(15, 23, 42, 0.5);
+        }
+        ::-webkit-scrollbar-thumb {
+            background: rgba(56, 189, 248, 0.45);
+            border-radius: 9999px;
+        }
+    </style>
+</head>
+<body>
+    <!-- Live 3D WebGL Viewport -->
+    <canvas id="game-canvas"></canvas>
+
+    <!-- ========================================== -->
+    <!-- ANTI-FORK / INTEGRITY LOCKDOWN OVERLAY     -->
+    <!-- ========================================== -->
+    <div id="fork-guard-overlay" class="hidden fixed inset-0 z-50 bg-slate-950/95 backdrop-blur-xl flex items-center justify-center p-4">
+        <div class="cyber-glass border-rose-500/70 rounded-3xl p-6 sm:p-7 max-w-md w-full text-center space-y-4">
+            <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-rose-500/20 border border-rose-400/50 text-rose-300 font-cyber text-[10px] tracking-widest">
+                <span>ROBORMER INTEGRITY LOCK</span>
+            </div>
+            <h2 class="font-cyber text-xl sm:text-2xl font-black text-rose-300">FORK / UNAUTHORIZED CLONE DETECTED</h2>
+            <p id="fork-guard-reason" class="text-xs sm:text-sm text-slate-300 leading-relaxed">
+                This ROBORMER build was opened from an unrecognized host or clone signature. Client-side integrity controls have locked active gameplay.
+            </p>
+            <div id="fork-guard-meta" class="text-[11px] font-mono bg-slate-900/90 border border-slate-700/80 rounded-xl p-3 text-left text-slate-300 space-y-1"></div>
+            <div class="pt-1 space-y-2">
+                <button id="fork-dev-override-btn" class="btn-launch-primary w-full py-2.5 px-4 rounded-xl font-cyber text-xs font-bold text-white tracking-wider cursor-pointer">
+                    LOCAL DEV OVERRIDE (TEST MODE)
+                </button>
+                <div class="text-[10px] text-slate-400">
+                    Client-side JS guards are deterrent checks; pair with repository permissions or server auth for production protection.
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ========================================== -->
+    <!-- AAA HOLOGRAPHIC MAIN MENU OVERLAY          -->
+    <!-- ========================================== -->
+    <div id="main-menu-overlay" class="fixed inset-0 z-30 flex flex-col justify-between p-4 sm:p-7 pointer-events-none">
+        <!-- Top Header Banner -->
+        <div class="flex flex-wrap items-start justify-between gap-3 pointer-events-auto">
+            <div>
+                <div class="inline-flex flex-wrap items-center gap-2 px-3 py-1 rounded-full cyber-glass text-[10px] sm:text-xs font-cyber tracking-widest text-sky-300 mb-1.5">
+                    <span class="w-2 h-2 rounded-full bg-sky-400 animate-pulse"></span>
+                    <span>ROBORMER // GRID ONLINE</span>
+                    <span id="event-status-pill" class="px-2 py-0.5 rounded-full bg-slate-800/90 border border-slate-600/60 text-slate-300 text-[9px]">STANDARD SEASON</span>
+                </div>
+                <h1 class="font-cyber text-2xl sm:text-4xl md:text-5xl font-black tracking-wider text-white drop-shadow-[0_4px_20px_rgba(14,165,233,0.45)]">
+                    ROBORMER <span class="text-sky-400">//</span> CORE
+                </h1>
+                <p class="text-xs sm:text-sm text-slate-300 mt-0.5">No-Email Join • Server Browser &amp; Real Multiplayer • Squads (Max 3) • Snowball Shop</p>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-2">
+                <div class="cyber-glass px-3 py-2 rounded-xl flex items-center gap-2 text-xs">
+                    <span class="text-sky-300 font-cyber font-bold">SB</span>
+                    <div>
+                        <div class="text-[9px] font-cyber text-slate-400">SNOWBALLS</div>
+                        <div id="menu-snowball-count" class="font-cyber text-xs font-extrabold text-sky-200">0</div>
+                    </div>
+                </div>
+                <div class="cyber-glass px-3 py-2 rounded-xl flex items-center gap-2 text-xs text-slate-200">
+                    <div id="rig-status-text" class="flex items-center gap-2 font-medium">
+                        <span class="w-2 h-2 rounded-full bg-sky-400 animate-ping"></span>
+                        <span>ROBORMER Initializing 3D Rig...</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Left / Center Menu Panels -->
+        <div class="w-full max-w-md pointer-events-auto my-auto">
+            <!-- Home Navigation -->
+            <div id="menu-home-panel" class="space-y-2 sm:space-y-2.5 max-h-[68vh] overflow-y-auto pr-1">
+                <button id="nav-play" class="menu-nav-btn btn-launch-primary w-full py-3 sm:py-3.5 px-5 text-left text-white font-cyber font-extrabold text-sm sm:text-base tracking-wider flex items-center justify-between cursor-pointer">
+                    <div>
+                        <div>LAUNCH CAMPAIGN</div>
+                        <div class="font-sans text-[11px] font-normal text-sky-100/90 mt-0.5">Begin Sector 01 — Awakening Docks (+12 Snowballs on Win)</div>
+                    </div>
+                    <span class="text-lg">▶</span>
+                </button>
+
+                <div class="grid grid-cols-2 gap-2">
+                    <button id="nav-account" class="menu-nav-btn cyber-glass py-2.5 px-4 text-left text-cyan-300 hover:text-cyan-200 font-cyber font-bold text-xs tracking-wider flex items-center justify-between cursor-pointer">
+                        <span>ACCOUNT</span>
+                        <span id="account-menu-badge" class="text-[10px] text-slate-300 truncate max-w-[90px]">GUEST</span>
+                    </button>
+
+                    <button id="nav-snowshop" class="menu-nav-btn cyber-glass py-2.5 px-4 text-left text-sky-200 hover:text-white font-cyber font-bold text-xs tracking-wider flex items-center justify-between cursor-pointer">
+                        <span>SNOW SHOP &amp; CODES</span>
+                        <span id="shop-menu-badge" class="text-[10px] text-sky-300">0 SB</span>
+                    </button>
+                </div>
+
+                <div class="grid grid-cols-2 gap-2">
+                    <button id="nav-freeroam" class="menu-nav-btn cyber-glass py-2.5 px-4 text-left text-emerald-300 hover:text-emerald-200 font-cyber font-bold text-xs tracking-wider flex items-center justify-between cursor-pointer">
+                        <span>FREE MODE</span>
+                        <span class="text-[10px]">SANDBOX</span>
+                    </button>
+
+                    <button id="nav-minigames" class="menu-nav-btn cyber-glass py-2.5 px-4 text-left text-amber-300 hover:text-amber-200 font-cyber font-bold text-xs tracking-wider flex items-center justify-between cursor-pointer">
+                        <span>GAMEMODES</span>
+                        <span class="text-[10px]">8+ MODES</span>
+                    </button>
+                </div>
+
+                <div class="grid grid-cols-2 gap-2">
+                    <button id="nav-sectors" class="menu-nav-btn cyber-glass py-2.5 px-4 text-left text-slate-100 hover:text-sky-300 font-cyber font-bold text-xs tracking-wider flex items-center justify-between cursor-pointer">
+                        <span>SECTOR SELECT</span>
+                        <span class="text-[10px] text-sky-400">07 MAPS</span>
+                    </button>
+
+                    <button id="nav-builder" class="menu-nav-btn cyber-glass py-2.5 px-4 text-left text-slate-100 hover:text-cyan-300 font-cyber font-bold text-xs tracking-wider flex items-center justify-between cursor-pointer">
+                        <span>MAP BUILDER</span>
+                        <span class="text-[10px] text-cyan-400">3D FORGE</span>
+                    </button>
+                </div>
+
+                <button id="nav-armory" class="menu-nav-btn cyber-glass w-full py-2.5 sm:py-3 px-5 text-left text-slate-100 hover:text-amber-300 font-cyber font-bold text-xs sm:text-sm tracking-wider flex items-center justify-between cursor-pointer">
+                    <span>CHARACTERS &amp; ARMORY</span>
+                    <span id="armory-current-badge" class="text-[11px] text-amber-400">UNIT-01 // CYAN</span>
+                </button>
+
+                <button id="nav-multiplayer" class="menu-nav-btn cyber-glass w-full py-2.5 sm:py-3 px-5 text-left text-slate-100 hover:text-emerald-300 font-cyber font-bold text-xs sm:text-sm tracking-wider flex items-center justify-between cursor-pointer">
+                    <span>JOIN SERVER &amp; MULTIPLAYER</span>
+                    <span id="mp-menu-badge" class="text-[11px] text-emerald-400">SQUAD 1/3</span>
+                </button>
+
+                <button id="nav-graphics" class="menu-nav-btn cyber-glass w-full py-2.5 sm:py-3 px-5 text-left text-slate-100 hover:text-purple-300 font-cyber font-bold text-xs sm:text-sm tracking-wider flex items-center justify-between cursor-pointer">
+                    <span>EVENTS, GRAPHICS &amp; GUARD</span>
+                    <span id="gfx-current-badge" class="text-[11px] text-purple-400">CRISP HALO GLOW</span>
+                </button>
+            </div>
+
+            <!-- Sub-Panel: ACCOUNT (NO EMAIL REQUIRED) -->
+            <div id="menu-account-panel" class="hidden cyber-glass rounded-2xl p-4 sm:p-5 space-y-3 max-h-[64vh] overflow-y-auto">
+                <div class="flex items-center justify-between border-b border-slate-700/70 pb-2">
+                    <span class="font-cyber text-sm font-bold text-cyan-300 tracking-wider">OPERATIVE ACCOUNT (NO EMAIL NEEDED)</span>
+                    <button class="back-to-home text-xs font-cyber text-slate-300 hover:text-white px-2.5 py-1 rounded bg-slate-800 cursor-pointer">← BACK</button>
+                </div>
+
+                <div id="account-profile-card" class="bg-slate-900/90 border border-slate-700/80 rounded-xl p-3 space-y-1">
+                    <div class="flex items-center justify-between">
+                        <span id="acc-display-name-view" class="font-cyber text-sm font-bold text-white">Guest Operative</span>
+                        <span id="acc-verified-badge" class="px-2 py-0.5 rounded-full font-cyber text-[10px] bg-sky-500/20 border border-sky-400/50 text-sky-300">NO EMAIL NEEDED</span>
+                    </div>
+                    <div class="text-[11px] text-slate-400 font-mono">
+                        Username: <span id="acc-username-view" class="text-sky-300">@guest_01</span> • Email: <span id="acc-email-view" class="text-slate-200">not required (optional)</span>
+                    </div>
+                    <div class="text-[11px] text-slate-400">
+                        Snowballs: <span id="acc-sb-view" class="font-cyber text-sky-300 font-bold">0</span> • Unlocked Skins: <span id="acc-skins-view" class="text-emerald-300">Default</span>
+                    </div>
+                </div>
+
+                <div class="space-y-2 text-xs">
+                    <div class="grid grid-cols-2 gap-2">
+                        <div>
+                            <label class="block text-[10px] font-cyber text-slate-400 mb-1">USERNAME (@HANDLE)</label>
+                            <input id="acc-username-input" type="text" placeholder="cyber_pilot" class="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-white text-xs font-mono">
+                        </div>
+                        <div>
+                            <label class="block text-[10px] font-cyber text-slate-400 mb-1">DISPLAY NAME</label>
+                            <input id="acc-display-input" type="text" placeholder="Nova Striker" class="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-white text-xs">
+                        </div>
+                    </div>
+
+                    <button id="acc-save-profile-btn" class="btn-launch-primary w-full py-2.5 rounded-xl font-cyber text-xs font-bold text-white cursor-pointer">
+                        SAVE ACCOUNT (NO EMAIL NEEDED)
+                    </button>
+
+                    <div class="pt-1 border-t border-slate-800 space-y-2">
+                        <label class="block text-[10px] font-cyber text-slate-500">OPTIONAL EMAIL &amp; CODE (NOT REQUIRED TO PLAY OR JOIN)</label>
+                        <input id="acc-email-input" type="email" placeholder="Optional: pilot@robormer.grid" class="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-white text-xs">
+
+                        <div class="grid grid-cols-2 gap-2">
+                            <div>
+                                <label class="block text-[10px] font-cyber text-slate-400 mb-1">OPTIONAL PASSWORD</label>
+                                <input id="acc-pass-input" type="password" placeholder="••••••••" class="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-white text-xs">
+                            </div>
+                            <div class="flex flex-col justify-end">
+                                <button id="acc-send-code-btn" class="cyber-card w-full py-2 px-3 rounded-xl font-cyber text-[10px] font-bold text-sky-300 cursor-pointer">
+                                    OPTIONAL CODE
+                                </button>
+                            </div>
+                        </div>
+
+                        <div id="acc-code-dispatch-banner" class="hidden text-[11px] font-mono bg-sky-950/70 border border-sky-500/40 rounded-xl p-2.5 text-sky-200"></div>
+
+                        <div class="flex gap-2">
+                            <input id="acc-verify-code-input" type="text" maxlength="6" placeholder="6-DIGIT CODE" class="flex-1 px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-white font-cyber text-xs tracking-widest uppercase">
+                            <button id="acc-verify-btn" class="cyber-card px-4 py-2 rounded-xl font-cyber text-xs font-bold text-emerald-300 cursor-pointer">
+                                VERIFY
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="flex gap-2 pt-1">
+                        <button id="acc-logout-btn" class="cyber-card flex-1 py-2 rounded-xl font-cyber text-[11px] font-bold text-rose-300 cursor-pointer">
+                            RESET TO GUEST
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Sub-Panel: SNOWBALL SHOP & DISCORD CODES -->
+            <div id="menu-snowshop-panel" class="hidden cyber-glass rounded-2xl p-4 sm:p-5 space-y-3 max-h-[64vh] overflow-y-auto">
+                <div class="flex items-center justify-between border-b border-slate-700/70 pb-2">
+                    <span class="font-cyber text-sm font-bold text-sky-200 tracking-wider">SNOWBALL SHOP &amp; CODES</span>
+                    <button class="back-to-home text-xs font-cyber text-slate-300 hover:text-white px-2.5 py-1 rounded bg-slate-800 cursor-pointer">← BACK</button>
+                </div>
+
+                <div class="bg-slate-900/90 border border-sky-500/30 rounded-xl p-3 flex items-center justify-between">
+                    <div>
+                        <div class="text-[10px] font-cyber text-sky-300">SPECIAL CURRENCY BALANCE</div>
+                        <div class="font-cyber text-lg font-black text-white"><span id="shop-sb-balance">0</span> SNOWBALLS</div>
+                    </div>
+                    <a id="discord-invite-link" href="https://discord.gg/REPLACE_WITH_YOUR_DISCORD_INVITE" target="_blank" rel="noopener noreferrer" class="px-3 py-1.5 rounded-xl bg-indigo-600/80 border border-indigo-400/50 font-cyber text-[10px] font-bold text-white hover:bg-indigo-500">
+                        DISCORD SERVER ↗
+                    </a>
+                </div>
+
+                <div class="space-y-1.5">
+                    <label class="block text-[10px] font-cyber text-slate-400">REDEEM DISCORD SERVER CODE (+12 SNOWBALLS)</label>
+                    <div class="flex gap-2">
+                        <input id="discord-code-input" type="text" placeholder="Enter code (e.g. RBRMR-SNOW12)" class="flex-1 px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-white font-mono text-xs uppercase">
+                        <button id="redeem-code-btn" class="btn-launch-primary px-3.5 py-2 rounded-xl font-cyber text-[11px] font-bold text-white cursor-pointer">
+                            REDEEM
+                        </button>
+                    </div>
+                    <div id="discord-code-hint" class="text-[10px] text-slate-400">
+                        Tip: Campaign completion awards +12 Snowballs. Sample Discord code for testing: <span class="text-sky-300 font-mono">RBRMR-SNOW12</span>
+                    </div>
+                </div>
+
+                <div class="space-y-2 pt-1 border-t border-slate-700/70">
+                    <div class="text-[10px] font-cyber text-sky-300 tracking-wider">PERMANENT GAMEMODE UNLOCK</div>
+                    <div id="snow-gamemode-shop-item" class="cyber-card p-3 rounded-xl flex items-center justify-between gap-2">
+                        <div>
+                            <div class="font-cyber text-xs font-bold text-white">SNOW THROW (FOREVER)</div>
+                            <div class="text-[11px] text-slate-300">Throw snowballs, run &amp; dodge with friends — no win, pure snowball chaos.</div>
+                        </div>
+                        <button id="buy-snowthrow-btn" class="px-3 py-2 rounded-xl bg-sky-500 text-slate-950 font-cyber text-[10px] font-extrabold shrink-0 cursor-pointer">
+                            1000 SB
+                        </button>
+                    </div>
+                </div>
+
+                <div class="space-y-2 pt-1 border-t border-slate-700/70">
+                    <div class="text-[10px] font-cyber text-amber-300 tracking-wider">SNOWBALL SKINS</div>
+                    <div id="snow-skin-shop-list" class="space-y-1.5"></div>
+                </div>
+            </div>
+
+            <!-- Sub-Panel: SECTOR SELECT + CUSTOM MAPS -->
+            <div id="menu-sectors-panel" class="hidden cyber-glass rounded-2xl p-4 sm:p-5 space-y-3 max-h-[64vh] overflow-y-auto">
+                <div class="flex items-center justify-between border-b border-slate-700/70 pb-2">
+                    <span class="font-cyber text-sm font-bold text-sky-300 tracking-wider">ROBORMER SECTORS &amp; CUSTOM MAPS</span>
+                    <button class="back-to-home text-xs font-cyber text-slate-300 hover:text-white px-2.5 py-1 rounded bg-slate-800 cursor-pointer">← BACK</button>
+                </div>
+                <div id="sector-list" class="space-y-2"></div>
+                <div id="custom-maps-section" class="space-y-2 pt-2 border-t border-slate-700/70">
+                    <div class="text-[10px] font-cyber text-cyan-400 tracking-widest">SAVED CUSTOM BUILDER MAPS</div>
+                    <div id="custom-map-list" class="space-y-1.5"></div>
+                </div>
+            </div>
+
+            <!-- Sub-Panel: MINIGAMES & SPECIAL GAMEMODES HUB -->
+            <div id="menu-minigames-panel" class="hidden cyber-glass rounded-2xl p-4 sm:p-5 space-y-3 max-h-[64vh] overflow-y-auto">
+                <div class="flex items-center justify-between border-b border-slate-700/70 pb-2">
+                    <span class="font-cyber text-sm font-bold text-amber-300 tracking-wider">GAMEMODES &amp; MINIGAMES</span>
+                    <button class="back-to-home text-xs font-cyber text-slate-300 hover:text-white px-2.5 py-1 rounded bg-slate-800 cursor-pointer">← BACK</button>
+                </div>
+                <div id="minigame-list" class="space-y-2"></div>
+            </div>
+
+            <!-- Sub-Panel: 3D MAP BUILDER -->
+            <div id="menu-builder-panel" class="hidden cyber-glass rounded-2xl p-4 sm:p-5 space-y-3 max-h-[64vh] overflow-y-auto">
+                <div class="flex items-center justify-between border-b border-slate-700/70 pb-2">
+                    <span class="font-cyber text-sm font-bold text-cyan-300 tracking-wider">3D MAP BUILDER FORGE</span>
+                    <button class="back-to-home text-xs font-cyber text-slate-300 hover:text-white px-2.5 py-1 rounded bg-slate-800 cursor-pointer">← BACK</button>
+                </div>
+                <p class="text-xs text-slate-300">
+                    Enter the live 3D builder arena to place or delete decks, jump pads, cores, pylons, and finish portals, save slots locally, or export/import JSON maps.
+                </p>
+                <div class="space-y-2">
+                    <label class="block text-[11px] font-cyber text-slate-400">MAP TITLE</label>
+                    <input id="builder-map-title" type="text" value="Robormer Custom Arena" class="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs text-white">
+                </div>
+                <button id="open-live-builder-btn" class="btn-launch-primary w-full py-3 rounded-xl font-cyber text-xs sm:text-sm font-bold text-white tracking-wider cursor-pointer">
+                    ENTER 3D MAP BUILDER ARENA ▶
+                </button>
+                <div id="builder-panel-saved-list" class="space-y-1.5 pt-1"></div>
+            </div>
+
+            <!-- Sub-Panel: CHARACTERS & ARMORY (6+ OPERATIVES & SKINS) -->
+            <div id="menu-armory-panel" class="hidden cyber-glass rounded-2xl p-4 sm:p-5 space-y-3 max-h-[64vh] overflow-y-auto">
+                <div class="flex items-center justify-between border-b border-slate-700/70 pb-2">
+                    <span class="font-cyber text-sm font-bold text-amber-300 tracking-wider">OPERATIVE ROSTER &amp; ARMOR</span>
+                    <button class="back-to-home text-xs font-cyber text-slate-300 hover:text-white px-2.5 py-1 rounded bg-slate-800 cursor-pointer">← BACK</button>
+                </div>
+
+                <div>
+                    <div class="text-[11px] uppercase tracking-wider text-sky-400 font-bold mb-1.5">Select Animated 3D Operative</div>
+                    <div id="character-roster" class="grid grid-cols-1 gap-1.5"></div>
+                </div>
+
+                <div>
+                    <div class="text-[11px] uppercase tracking-wider text-slate-400 font-bold mb-1.5">Exosuit Armor &amp; Core Tint</div>
+                    <div id="skin-swatches" class="grid grid-cols-2 sm:grid-cols-3 gap-1.5"></div>
+                </div>
+
+                <div class="flex items-center justify-between bg-slate-900/80 p-2.5 rounded-xl border border-slate-700/70">
+                    <div>
+                        <div class="text-xs font-bold text-white">Kinetic Particle Trail</div>
+                        <div class="text-[11px] text-slate-400">Emit glowing energy sparks while moving</div>
+                    </div>
+                    <button id="toggle-trail-btn" class="px-3 py-1 rounded-lg font-cyber text-xs font-bold bg-sky-500 text-slate-950 cursor-pointer">
+                        ENABLED
+                    </button>
+                </div>
+            </div>
+
+            <!-- Sub-Panel: JOIN SERVER, SQUADS (MAX 3) & REAL MULTIPLAYER -->
+            <div id="menu-multiplayer-panel" class="hidden cyber-glass rounded-2xl p-4 sm:p-5 space-y-3 max-h-[64vh] overflow-y-auto">
+                <div class="flex items-center justify-between border-b border-slate-700/70 pb-2">
+                    <span class="font-cyber text-sm font-bold text-emerald-300 tracking-wider">JOIN SERVER &amp; MULTIPLAYER</span>
+                    <button class="back-to-home text-xs font-cyber text-slate-300 hover:text-white px-2.5 py-1 rounded bg-slate-800 cursor-pointer">← BACK</button>
+                </div>
+
+                <div class="text-[11px] text-emerald-300 bg-emerald-950/40 border border-emerald-500/30 rounded-xl px-3 py-1.5">
+                    ✓ No email required. Pick a server or room code and join right away. Open a second tab on the same room for live real-time multiplayer sync!
+                </div>
+
+                <!-- Quick Server Browser -->
+                <div class="space-y-1.5">
+                    <div class="text-[10px] font-cyber text-sky-300 tracking-wider">SERVER BROWSER (1-TAP JOIN)</div>
+                    <div id="mp-server-browser" class="space-y-1.5"></div>
+                </div>
+
+                <!-- Squad Roster (Max 3) -->
+                <div class="bg-slate-900/90 border border-emerald-500/30 rounded-xl p-3 space-y-2">
+                    <div class="flex items-center justify-between">
+                        <span class="font-cyber text-[10px] text-emerald-300 tracking-wider">ACTIVE SQUAD</span>
+                        <span id="squad-count-badge" class="font-cyber text-[10px] px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300">1 / 3 MEMBERS</span>
+                    </div>
+                    <div id="squad-member-list" class="space-y-1 text-xs"></div>
+                    <div class="flex gap-1.5 pt-1">
+                        <input id="squad-invite-name" type="text" placeholder="Invite operative callsign..." class="flex-1 px-2.5 py-1.5 rounded-lg bg-slate-950 border border-slate-700 text-xs text-white">
+                        <button id="squad-add-member-btn" class="px-3 py-1.5 rounded-lg bg-emerald-500 text-slate-950 font-cyber text-[10px] font-extrabold cursor-pointer">
+                            + INVITE
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Public vs Private Server Gate -->
+                <div class="space-y-2 text-xs">
+                    <div class="flex items-center justify-between">
+                        <label class="text-slate-300 font-semibold">Server Access Mode</label>
+                        <div class="flex gap-1">
+                            <button id="server-mode-public" class="px-2.5 py-1 rounded-lg font-cyber text-[10px] font-bold bg-sky-500 text-slate-950 cursor-pointer">PUBLIC</button>
+                            <button id="server-mode-private" class="px-2.5 py-1 rounded-lg font-cyber text-[10px] font-bold bg-slate-800 text-slate-300 cursor-pointer">PRIVATE</button>
+                        </div>
+                    </div>
+
+                    <div id="private-server-gate" class="hidden bg-amber-950/40 border border-amber-500/40 rounded-xl p-2.5 space-y-2">
+                        <div class="text-[11px] text-amber-200">
+                            Private lobbies require a <strong>Room Code</strong> AND a <strong>One-Time Creator Invite</strong>.
+                        </div>
+                        <div class="flex items-center justify-between gap-2">
+                            <span id="creator-invite-status" class="text-[10px] font-mono text-amber-300">One-time invite: NOT ISSUED</span>
+                            <button id="issue-one-time-invite-btn" class="px-2.5 py-1 rounded-lg bg-amber-400 text-slate-950 font-cyber text-[10px] font-bold cursor-pointer">
+                                ISSUE 1-USE INVITE
+                            </button>
+                        </div>
+                        <input id="mp-one-time-invite-input" type="text" placeholder="Paste one-time creator invite token..." class="w-full px-2.5 py-1.5 rounded-lg bg-slate-950 border border-amber-500/40 text-white font-mono text-xs uppercase">
+                    </div>
+
+                    <div class="grid grid-cols-2 gap-2">
+                        <div>
+                            <label class="block text-[10px] font-cyber text-slate-400 mb-1">ROOM CODE</label>
+                            <input id="mp-room-input" type="text" value="RBRMR-01" class="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-white font-cyber text-xs uppercase">
+                        </div>
+                        <div>
+                            <label class="block text-[10px] font-cyber text-slate-400 mb-1">PILOT CALLSIGN</label>
+                            <input id="mp-name-input" type="text" value="Operative-01" class="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-white text-xs">
+                        </div>
+                    </div>
+
+                    <label class="block text-slate-300 font-semibold">Optional WebSocket Relay (wss://)</label>
+                    <input id="mp-ws-url" type="text" value="" placeholder="Optional ws:// or wss:// server URL" class="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-white font-mono text-xs">
+
+                    <div class="flex gap-2 pt-1">
+                        <button id="mp-connect-btn" class="btn-launch-primary flex-1 py-2.5 rounded-xl font-cyber text-xs font-bold text-white cursor-pointer">
+                            JOIN SERVER &amp; PLAY ▶
+                        </button>
+                        <button id="mp-disconnect-btn" class="cyber-card px-3.5 py-2.5 rounded-xl font-cyber text-xs font-bold text-rose-300 cursor-pointer">
+                            LEAVE
+                        </button>
+                    </div>
+                </div>
+
+                <div class="bg-slate-900/80 rounded-xl p-2.5 border border-slate-700/70 space-y-1.5">
+                    <div class="flex items-center justify-between text-[11px]">
+                        <span class="text-slate-400">Net Status:</span>
+                        <span id="mp-status-label" class="font-cyber text-amber-300">STANDBY • MULTI-TAB LIVE + SIM</span>
+                    </div>
+                    <div class="text-[11px] text-slate-400">
+                        Roster: <span id="mp-peer-list" class="text-sky-300 font-mono">SquadBot-Vex [Bot]</span>
+                    </div>
+                    <div id="mp-chat-log" class="h-20 overflow-y-auto bg-slate-950/75 rounded-lg p-2 text-[11px] font-mono text-slate-300 space-y-1">
+                        <div class="text-emerald-400">[ROBORMER-NET] Ready. No email required — join any room code for live multiplayer!</div>
+                    </div>
+                    <div class="flex gap-1.5">
+                        <input id="mp-chat-input" type="text" placeholder="Broadcast squad ping..." class="flex-1 px-2.5 py-1.5 rounded-lg bg-slate-950 border border-slate-800 text-xs text-white">
+                        <button id="mp-chat-send" class="px-3 py-1.5 rounded-lg bg-sky-500 text-slate-950 font-cyber text-[10px] font-bold cursor-pointer">SEND</button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Sub-Panel: SEASONAL EVENTS, GRAPHICS & ANTI-FORK SECURITY -->
+            <div id="menu-graphics-panel" class="hidden cyber-glass rounded-2xl p-4 sm:p-5 space-y-3 max-h-[64vh] overflow-y-auto">
+                <div class="flex items-center justify-between border-b border-slate-700/70 pb-2">
+                    <span class="font-cyber text-sm font-bold text-purple-300 tracking-wider">EVENTS, VISUALS &amp; GUARD</span>
+                    <button class="back-to-home text-xs font-cyber text-slate-300 hover:text-white px-2.5 py-1 rounded bg-slate-800 cursor-pointer">← BACK</button>
+                </div>
+
+                <!-- Time-Aware Seasonal Events -->
+                <div class="bg-slate-900/90 border border-slate-700/80 rounded-xl p-2.5 space-y-2">
+                    <div class="flex items-center justify-between">
+                        <div>
+                            <div class="text-xs font-bold text-white">Calendar Event Detector</div>
+                            <div id="calendar-event-detail" class="text-[10px] text-slate-400">Christmas Time: Dec 1 – Jan 1 (annual clock check)</div>
+                        </div>
+                        <span id="active-season-badge" class="px-2 py-0.5 rounded font-cyber text-[10px] bg-sky-500/20 text-sky-300">CHECKING</span>
+                    </div>
+                    <div class="flex flex-wrap gap-1.5">
+                        <button id="event-sim-auto" class="px-2 py-1 rounded-lg bg-sky-500 text-slate-950 font-cyber text-[9px] font-bold cursor-pointer">REAL TIME</button>
+                        <button id="event-sim-xmas" class="px-2 py-1 rounded-lg bg-slate-800 text-emerald-300 font-cyber text-[9px] font-bold cursor-pointer">TEST CHRISTMAS</button>
+                        <button id="event-sim-halloween" class="px-2 py-1 rounded-lg bg-slate-800 text-orange-300 font-cyber text-[9px] font-bold cursor-pointer">TEST HALLOWEEN</button>
+                    </div>
+                    <div id="halloween-awards-box" class="text-[10px] text-slate-300 bg-slate-950/70 p-2 rounded-lg border border-slate-800">
+                        Halloween Event Vault: Pumpkin Skins, Awards, Achievements, Extra Characters &amp; Pumpkin Blast (🎃 shooter).
+                    </div>
+                </div>
+
+                <div class="space-y-2">
+                    <button data-gfx="HIGH" class="gfx-preset-btn cyber-card w-full p-2.5 rounded-xl text-left flex justify-between items-center border-sky-400 cursor-pointer">
+                        <div>
+                            <div class="font-cyber text-xs font-bold text-white">CRISP HALO GLOW (RECOMMENDED)</div>
+                            <div class="text-[11px] text-slate-400">Additive neon halos, soft shadows &amp; atmospheric dust</div>
+                        </div>
+                        <span class="text-xs font-cyber text-sky-400">ACTIVE</span>
+                    </button>
+
+                    <button data-gfx="PERFORMANCE" class="gfx-preset-btn cyber-card w-full p-2.5 rounded-xl text-left flex justify-between items-center cursor-pointer">
+                        <div>
+                            <div class="font-cyber text-xs font-bold text-white">BATTERY SAVER (60 FPS)</div>
+                            <div class="text-[11px] text-slate-400">Lightweight shadows &amp; reduced particle count</div>
+                        </div>
+                        <span class="text-xs font-cyber text-slate-400">SELECT</span>
+                    </button>
+                </div>
+
+                <div class="flex items-center justify-between bg-slate-900/80 p-2.5 rounded-xl border border-slate-700/70">
+                    <div>
+                        <div class="text-xs font-bold text-white">Synthesized WebAudio FX</div>
+                        <div class="text-[11px] text-slate-400">Jump thrusters, puzzle chimes &amp; core pickups</div>
+                    </div>
+                    <button id="toggle-audio-btn" class="px-3 py-1 rounded-lg font-cyber text-xs font-bold bg-emerald-400 text-slate-950 cursor-pointer">
+                        ENABLED
+                    </button>
+                </div>
+
+                <div class="bg-slate-900/80 p-2.5 rounded-xl border border-slate-700/70 space-y-2">
+                    <div class="flex items-center justify-between">
+                        <div>
+                            <div class="text-xs font-bold text-rose-300">Anti-Fork Integrity Guard</div>
+                            <div id="guard-status-text" class="text-[11px] text-slate-400">Origin &amp; script check active</div>
+                        </div>
+                        <button id="test-fork-lock-btn" class="px-2.5 py-1 rounded-lg font-cyber text-[10px] font-bold bg-rose-500/25 border border-rose-400/50 text-rose-200 cursor-pointer">
+                            TEST LOCK
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Bottom Footer Controls Hint -->
+        <div class="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-400 pointer-events-none">
+            <div class="cyber-glass px-3 py-1.5 rounded-xl">
+                <span class="text-sky-300 font-semibold">Mobile:</span> Left Stick Move • Right Buttons Punch / Dash / Jump • Drag Sky to Orbit
+            </div>
+            <div class="cyber-glass px-3 py-1.5 rounded-xl hidden sm:block">
+                <span class="text-sky-300 font-semibold">Desktop:</span> WASD Move • Space Double-Jump • Shift Dash • F/E Punch • C Wave
+            </div>
+        </div>
+    </div>
+
+    <!-- ========================================== -->
+    <!-- 3D MAP BUILDER HUD OVERLAY                -->
+    <!-- ========================================== -->
+    <div id="builder-hud" class="hidden fixed inset-0 z-20 pointer-events-none flex flex-col justify-between p-3 sm:p-5">
+        <div class="flex flex-wrap items-start justify-between gap-2 pointer-events-auto">
+            <div class="cyber-glass px-3.5 py-2 rounded-2xl">
+                <div class="font-cyber text-[10px] tracking-widest text-cyan-400">ROBORMER // 3D MAP BUILDER</div>
+                <div id="builder-count-label" class="font-cyber text-xs sm:text-sm font-extrabold text-white">0 PLACED BLOCKS</div>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-1.5">
+                <button id="builder-place-btn" class="btn-launch-primary px-3 py-2 rounded-xl font-cyber text-[11px] font-bold text-white cursor-pointer">+ PLACE</button>
+                <button id="builder-remove-btn" class="cyber-card px-3 py-2 rounded-xl font-cyber text-[11px] font-bold text-rose-300 cursor-pointer">REMOVE NEAR</button>
+                <button id="builder-save-btn" class="cyber-card px-3 py-2 rounded-xl font-cyber text-[11px] font-bold text-emerald-300 cursor-pointer">SAVE MAP</button>
+                <button id="builder-json-btn" class="cyber-card px-3 py-2 rounded-xl font-cyber text-[11px] font-bold text-sky-300 cursor-pointer">JSON I/O</button>
+                <button id="builder-playtest-btn" class="cyber-card px-3 py-2 rounded-xl font-cyber text-[11px] font-bold text-amber-300 cursor-pointer">PLAYTEST</button>
+                <button id="builder-exit-btn" class="cyber-glass px-3 py-2 rounded-xl font-cyber text-[11px] font-bold text-slate-200 cursor-pointer">MENU</button>
+            </div>
+        </div>
+
+        <div class="flex flex-col sm:flex-row items-center justify-between gap-2 pb-2">
+            <div class="pointer-events-auto cyber-glass p-2 rounded-2xl flex flex-wrap items-center gap-1.5">
+                <button data-btype="platform" class="btype-btn px-2.5 py-1.5 rounded-lg font-cyber text-[10px] font-bold bg-sky-500 text-slate-950 cursor-pointer">DECK</button>
+                <button data-btype="jumppad" class="btype-btn px-2.5 py-1.5 rounded-lg font-cyber text-[10px] font-bold bg-slate-800 text-slate-200 cursor-pointer">JUMP PAD</button>
+                <button data-btype="core" class="btype-btn px-2.5 py-1.5 rounded-lg font-cyber text-[10px] font-bold bg-slate-800 text-slate-200 cursor-pointer">CORE</button>
+                <button data-btype="pylon" class="btype-btn px-2.5 py-1.5 rounded-lg font-cyber text-[10px] font-bold bg-slate-800 text-slate-200 cursor-pointer">PYLON</button>
+                <button data-btype="goal" class="btype-btn px-2.5 py-1.5 rounded-lg font-cyber text-[10px] font-bold bg-slate-800 text-slate-200 cursor-pointer">GOAL</button>
+            </div>
+
+            <div class="pointer-events-auto cyber-glass p-2 rounded-2xl flex items-center gap-1.5 font-cyber text-[11px] font-bold">
+                <button id="builder-elev-down" class="px-2.5 py-1.5 rounded-lg bg-slate-800 text-sky-300 cursor-pointer">Y -1</button>
+                <button id="builder-elev-up" class="px-2.5 py-1.5 rounded-lg bg-slate-800 text-sky-300 cursor-pointer">Y +1</button>
+                <button id="builder-step-fwd" class="px-2.5 py-1.5 rounded-lg bg-slate-800 text-cyan-300 cursor-pointer">FWD +3</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- JSON Export / Import Drawer -->
+    <div id="builder-json-modal" class="hidden fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-md flex items-center justify-center p-4">
+        <div class="cyber-glass rounded-3xl p-5 max-w-md w-full space-y-3">
+            <div class="flex items-center justify-between">
+                <span class="font-cyber text-sm font-bold text-cyan-300">MAP BLUEPRINT JSON</span>
+                <button id="builder-json-close" class="text-xs font-cyber px-2.5 py-1 rounded bg-slate-800 text-slate-200 cursor-pointer">CLOSE</button>
+            </div>
+            <textarea id="builder-json-textarea" rows="7" class="w-full p-3 rounded-xl bg-slate-950 border border-slate-700 text-xs font-mono text-emerald-300"></textarea>
+            <div class="flex gap-2">
+                <button id="builder-json-copy" class="cyber-card flex-1 py-2 rounded-xl font-cyber text-xs font-bold text-sky-300 cursor-pointer">COPY JSON</button>
+                <button id="builder-json-load" class="btn-launch-primary flex-1 py-2 rounded-xl font-cyber text-xs font-bold text-white cursor-pointer">LOAD JSON</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ========================================== -->
+    <!-- BOARD MINIGAME OVERLAY (TTT & SNAKE/LAD)   -->
+    <!-- ========================================== -->
+    <div id="board-game-modal" class="hidden fixed inset-0 z-40 bg-slate-950/75 backdrop-blur-md flex items-center justify-center p-4">
+        <div class="cyber-glass rounded-3xl p-5 sm:p-6 max-w-md w-full text-center space-y-4">
+            <div class="flex items-center justify-between border-b border-slate-700/70 pb-2">
+                <span id="board-game-title" class="font-cyber text-sm sm:text-base font-extrabold text-amber-300">TIC TAC TOE</span>
+                <button id="board-game-close" class="text-xs font-cyber px-3 py-1 rounded-lg bg-rose-500/25 border border-rose-400/50 text-rose-200 cursor-pointer">EXIT</button>
+            </div>
+            <div id="board-game-status" class="font-cyber text-xs text-sky-300">YOUR TURN (X)</div>
+            <div id="board-game-grid" class="grid gap-2 mx-auto"></div>
+            <div class="flex gap-2">
+                <button id="board-game-action" class="btn-launch-primary flex-1 py-2.5 rounded-xl font-cyber text-xs font-bold text-white cursor-pointer">RESET / ROLL</button>
+                <button id="board-game-random" class="cyber-card px-4 py-2.5 rounded-xl font-cyber text-xs font-bold text-amber-300 cursor-pointer">RANDOM</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ========================================== -->
+    <!-- IN-GAME HUD & MOBILE TOUCH CONTROLS        -->
+    <!-- ========================================== -->
+    <div id="game-hud" class="hidden fixed inset-0 z-20 pointer-events-none flex flex-col justify-between p-3 sm:p-5">
+        <div class="flex flex-wrap items-start justify-between gap-2">
+            <div class="flex items-center gap-2 pointer-events-auto">
+                <div class="cyber-glass px-3.5 py-2 rounded-2xl">
+                    <div id="hud-sector-tag" class="font-cyber text-[10px] tracking-widest text-sky-400">SECTOR 01</div>
+                    <div id="hud-sector-name" class="font-cyber text-xs sm:text-sm font-extrabold text-white">AWAKENING DOCKS</div>
+                </div>
+
+                <div class="cyber-glass px-3.5 py-2 rounded-2xl flex items-center gap-2">
+                    <span class="w-3 h-3 rotate-45 bg-amber-400 shadow-[0_0_10px_#fbbf24]"></span>
+                    <div>
+                        <div id="hud-counter-label" class="text-[9px] font-cyber text-slate-400 tracking-wider">ENERGY CORES</div>
+                        <div class="font-cyber text-xs sm:text-sm font-extrabold text-white">
+                            <span id="hud-cores" class="text-amber-300">0</span> <span id="hud-cores-total" class="text-slate-400">/ 28</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="cyber-glass px-3 py-2 rounded-2xl hidden sm:block">
+                    <div class="text-[9px] font-cyber text-sky-300 tracking-wider">SNOWBALLS</div>
+                    <div id="hud-snowballs" class="font-cyber text-xs sm:text-sm font-extrabold text-sky-200">0</div>
+                </div>
+            </div>
+
+            <div class="order-3 md:order-2 w-full md:w-auto flex flex-col items-center">
+                <div class="cyber-glass px-4 py-1.5 rounded-full border-sky-400/50 text-center max-w-md">
+                    <span id="hud-objective" class="font-cyber text-[11px] sm:text-xs font-bold tracking-wider text-sky-200">
+                        ACTIVATE THE BARRIER PYLON WITH PUNCH
+                    </span>
+                </div>
+                <div class="mt-1 px-2.5 py-0.5 rounded-full bg-slate-950/75 border border-slate-800 text-[10px] text-slate-300 flex items-center gap-2">
+                    <span>Checkpoint: <strong id="hud-cp" class="text-emerald-400">CP-01</strong></span>
+                    <span>•</span>
+                    <span>Anim: <strong id="hud-anim" class="text-sky-300">Idle</strong></span>
+                </div>
+            </div>
+
+            <div class="order-2 md:order-3 flex items-center gap-2 pointer-events-auto">
+                <div class="cyber-glass px-3 py-2 rounded-2xl text-right">
+                    <div class="text-[9px] font-cyber text-slate-400 tracking-wider">MISSION TIME</div>
+                    <div id="hud-timer" class="font-cyber text-xs sm:text-sm font-bold text-white">00:00.0</div>
+                </div>
+
+                <button id="btn-respawn" title="Respawn at Checkpoint" class="cyber-glass w-10 h-10 rounded-xl flex items-center justify-center text-sky-300 hover:text-white cursor-pointer">
+                    ↻
+                </button>
+                <button id="btn-pause-menu" title="Pause Menu" class="cyber-glass w-10 h-10 rounded-xl flex items-center justify-center text-white hover:text-sky-300 cursor-pointer">
+                    ☰
+                </button>
+            </div>
+        </div>
+
+        <div id="toast-banner" class="hidden self-center cyber-glass px-5 py-2.5 rounded-2xl border-emerald-400/70 text-center transition-opacity duration-300">
+            <div id="toast-title" class="font-cyber text-xs sm:text-sm font-extrabold text-emerald-300 tracking-wider">PUZZLE SOLVED</div>
+            <div id="toast-sub" class="text-xs text-slate-200 mt-0.5">Plasma gate deactivated!</div>
+        </div>
+
+        <div class="flex items-end justify-between pb-2 sm:pb-3 px-1 sm:px-3">
+            <div id="joystick-zone" class="pointer-events-auto relative w-28 h-28 sm:w-32 sm:h-32 rounded-full cyber-glass flex items-center justify-center">
+                <div class="w-16 h-16 rounded-full border border-sky-400/25"></div>
+                <div id="joystick-knob" class="absolute w-12 h-12 rounded-full bg-gradient-to-br from-sky-300 to-blue-600 border-2 border-white/70 shadow-[0_0_18px_rgba(56,189,248,0.75)]"></div>
+            </div>
+
+            <div class="pointer-events-auto flex items-end gap-2.5 sm:gap-3.5">
+                <button id="touch-punch" class="touch-action-btn w-14 h-14 sm:w-16 sm:h-16 bg-gradient-to-br from-amber-400 to-orange-600 border-2 border-amber-200 text-slate-950 shadow-[0_0_20px_rgba(245,158,11,0.55)] cursor-pointer">
+                    <span class="text-sm sm:text-base">⚡</span>
+                    <span id="touch-punch-label" class="text-[9px] sm:text-[10px]">PUNCH</span>
+                </button>
+
+                <button id="touch-dash" class="touch-action-btn w-14 h-14 sm:w-16 sm:h-16 bg-gradient-to-br from-purple-400 to-indigo-600 border-2 border-purple-200 text-white shadow-[0_0_20px_rgba(168,85,247,0.55)] cursor-pointer">
+                    <span class="text-sm sm:text-base">»</span>
+                    <span class="text-[9px] sm:text-[10px]">DASH</span>
+                </button>
+
+                <button id="touch-jump" class="touch-action-btn w-16 h-16 sm:w-20 sm:h-20 bg-gradient-to-br from-sky-300 to-blue-600 border-2 border-white text-slate-950 shadow-[0_0_24px_rgba(56,189,248,0.7)] cursor-pointer">
+                    <span class="text-base sm:text-lg">▲</span>
+                    <span class="text-[10px] sm:text-xs">JUMP</span>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ========================================== -->
+    <!-- PAUSE & VICTORY MODAL OVERLAY              -->
+    <!-- ========================================== -->
+    <div id="modal-overlay" class="hidden fixed inset-0 z-40 bg-slate-950/75 backdrop-blur-md flex items-center justify-center p-4">
+        <div class="cyber-glass rounded-3xl p-6 sm:p-8 max-w-md w-full text-center space-y-5">
+            <div id="modal-tag" class="font-cyber text-xs tracking-widest text-sky-400">SYSTEM PAUSED</div>
+            <h2 id="modal-title" class="font-cyber text-2xl sm:text-3xl font-black text-white">ROBORMER SUSPENDED</h2>
+            <p id="modal-desc" class="text-xs sm:text-sm text-slate-300">Resume your infiltration or return to the holographic hangar to swap operatives.</p>
+
+            <div id="modal-stats" class="hidden grid-cols-2 gap-3 bg-slate-900/80 p-3.5 rounded-2xl border border-slate-700/70">
+                <div>
+                    <div class="text-[10px] font-cyber text-slate-400">CORES RECOVERED</div>
+                    <div id="stat-cores" class="font-cyber text-lg font-extrabold text-amber-300">28 / 28</div>
+                </div>
+                <div>
+                    <div class="text-[10px] font-cyber text-slate-400">TOTAL TIME</div>
+                    <div id="stat-time" class="font-cyber text-lg font-extrabold text-sky-300">02:14.5</div>
+                </div>
+            </div>
+
+            <div class="space-y-2.5 pt-1">
+                <button id="modal-resume-btn" class="btn-launch-primary w-full py-3 rounded-xl font-cyber text-sm font-bold text-white tracking-wider cursor-pointer">
+                    RESUME MISSION
+                </button>
+                <button id="modal-restart-btn" class="cyber-card w-full py-3 rounded-xl font-cyber text-xs font-bold text-slate-200 tracking-wider cursor-pointer">
+                    RESTART FROM SECTOR 01
+                </button>
+                <button id="modal-menu-btn" class="cyber-card w-full py-3 rounded-xl font-cyber text-xs font-bold text-sky-300 tracking-wider cursor-pointer">
+                    RETURN TO ROBORMER MENU
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script src="robormer_multiplayer.js"></script>
+</body>
+</html>
